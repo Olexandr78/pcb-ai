@@ -1,6 +1,5 @@
-from pathlib import Path
-from unittest.mock import patch
 import subprocess
+from unittest.mock import patch
 
 import pytest
 
@@ -20,7 +19,10 @@ def test_pcb_drc_invokes_native_checker(tmp_path):
     board.write_text("(kicad_pcb)", encoding="utf-8")
     report = tmp_path / "reports" / "drc.txt"
     completed = subprocess.CompletedProcess(["kicad-cli"], 0, "DRC complete", "")
-    with (\n        patch("pcb_ai.kicad_cli.find_kicad_cli", return_value="kicad-cli"),\n        patch("pcb_ai.kicad_cli.subprocess.run", return_value=completed) as run,\n    ):
+    with (
+        patch("pcb_ai.kicad_cli.find_kicad_cli", return_value="kicad-cli"),
+        patch("pcb_ai.kicad_cli.subprocess.run", return_value=completed) as run,
+    ):
         result = pcb_drc(board, report=report)
     assert result.returncode == 0
     assert result.output == report.resolve()
@@ -39,8 +41,10 @@ def test_manufacturing_runs_gerber_drill_and_step(tmp_path):
     board = tmp_path / "board.kicad_pcb"
     board.write_text("(kicad_pcb)", encoding="utf-8")
     completed = subprocess.CompletedProcess(["kicad-cli"], 0, "", "")
-    with patch("pcb_ai.kicad_cli.find_kicad_cli", return_value="kicad-cli"), \\
-         patch("pcb_ai.kicad_cli.subprocess.run", return_value=completed) as run:
+    with (
+        patch("pcb_ai.kicad_cli.find_kicad_cli", return_value="kicad-cli"),
+        patch("pcb_ai.kicad_cli.subprocess.run", return_value=completed) as run,
+    ):
         results = export_manufacturing(board, tmp_path / "cam")
     assert [item.operation for item in results] == [
         "Gerber export", "Excellon drill export", "STEP export"
