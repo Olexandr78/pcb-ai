@@ -1,0 +1,11 @@
+{
+  "board": {"width_mm": 20, "height_mm": 12},
+  "grid_mm": 0.25,
+  "clearance_mm": 0.2,
+  "track_width_mm": 0.25,
+  "obstacles": [[8, 2, 10, 9]],
+  "pads": [
+    {"reference": "J1", "pin": "1", "x_mm": 2, "y_mm": 5, "net": "SIGNAL"},
+    {"reference": "U1", "pin": "4", "x_mm": 17, "y_mm": 5, "net": "SIGNAL"}
+  ]
+}
