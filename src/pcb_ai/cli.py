@@ -14,7 +14,7 @@ from .footprints import resolve_design_pads
 from .kicad import write_kicad_pcb
 from .kicad_cli import KiCadCLIError, export_manufacturing, pcb_drc, schematic_erc
 from .models import Design
-from .routing import Pad, Point, route_nets, route_two_terminal_nets
+from .routing import Pad, Point, route_nets
 from .validation import has_errors, validate_design
 
 
