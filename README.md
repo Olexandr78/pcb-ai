@@ -14,7 +14,7 @@ Python-first hybrid-AI PCB engineering project. The application is intended to c
 
 ## Important limitations
 
-This is **not yet a complete PCB CAD application** and outputs are not approved for fabrication. Built-in footprints are nominal routing geometry, not verified production library footprints. The current router supports only two-terminal nets, one front-copper layer, and does not yet perform track-to-track collision avoidance. There is no native schematic editor, native KiCad serializer, complete ERC/DRC, multi-layer routing, Gerber/Excellon or STEP exporter yet. Do not manufacture a board from these prototype outputs.
+This is **not yet a complete PCB CAD application** and outputs are not approved for fabrication. Built-in footprints are nominal routing geometry, not verified production library footprints. The current router supports only two-terminal nets, one front-copper layer, and does not yet perform track-to-track collision avoidance. There is no native schematic editor, complete ERC/DRC, multi-layer routing, Gerber/Excellon or STEP exporter yet. KiCad export currently writes placed footprint geometry and net assignments, but no routed tracks, copper zones or 3D models. Do not manufacture a board from these prototype outputs.
 
 ## Install
 
