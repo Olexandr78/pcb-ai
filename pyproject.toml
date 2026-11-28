@@ -17,7 +17,8 @@ ai = ["httpx>=0.27"]
 dev = ["pytest>=8", "ruff>=0.6"]
 
 [project.scripts]
-pcb-ai = "pcb_ai.cli:main"\npcb-ai-studio = "pcb_ai.app:main"
+pcb-ai = "pcb_ai.cli:main"
+pcb-ai-studio = "pcb_ai.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
