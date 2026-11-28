@@ -9,6 +9,7 @@ from pathlib import Path
 from .ai import AIProviderError, draft_design
 from .exports import write_bom_csv, write_netlist_json
 from .footprints import resolve_design_pads
+from .kicad import write_kicad_pcb
 from .models import Design
 from .routing import Pad, Point, route_two_terminal_nets
 from .validation import has_errors, validate_design
@@ -38,6 +39,9 @@ def build_parser() -> argparse.ArgumentParser:
     route_design.add_argument("--grid", type=float, default=0.25)
     route_design.add_argument("--clearance", type=float, default=0.2)
     route_design.add_argument("--track-width", type=float, default=0.25)
+    export_kicad = commands.add_parser("export-kicad", help="export an editable KiCad PCB board file")
+    export_kicad.add_argument("design", help="PCB-AI design JSON")
+    export_kicad.add_argument("--out", required=True, help="destination .kicad_pcb file")
     return parser
 
 
@@ -72,6 +76,12 @@ def main() -> int:
             destination.write_text(json.dumps(output, indent=2), encoding="utf-8")
             print(f"Routed {len(result.tracks)} net(s); unrouted: {len(result.unrouted)}")
             return 1 if result.unrouted else 0
+        if args.command == "export-kicad":
+            design = Design.load(args.design)
+            write_kicad_pcb(design, args.out)
+            print(f"KiCad PCB board written to {args.out}")
+            print("Board geometry and footprint pads are editable; no routed tracks or 3D models included.")
+            return 0
         if args.command == "route-design":
             design = Design.load(args.design)
             pads, _keepouts = resolve_design_pads(design)
