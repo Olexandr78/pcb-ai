@@ -49,6 +49,10 @@ def build_parser() -> argparse.ArgumentParser:
     export_kicad = commands.add_parser("export-kicad", help="export an editable KiCad PCB board file")
     export_kicad.add_argument("design", help="PCB-AI design JSON")
     export_kicad.add_argument("--out", required=True, help="destination .kicad_pcb file")
+    export_kicad.add_argument("--autoroute", action="store_true", help="route nets before exporting")
+    export_kicad.add_argument("--grid", type=float, default=0.25)
+    export_kicad.add_argument("--clearance", type=float, default=0.2)
+    export_kicad.add_argument("--track-width", type=float, default=0.25)
     return parser
 
 
@@ -85,9 +89,22 @@ def main() -> int:
             return 1 if result.unrouted else 0
         if args.command == "export-kicad":
             design = Design.load(args.design)
-            write_kicad_pcb(design, args.out)
-            print(f"KiCad PCB board written to {args.out}")
-            print("Board geometry and footprint pads are editable; no routed tracks or 3D models included.")
+            tracks = ()
+            unrouted = ()
+            if args.autoroute:
+                pads, _keepouts = resolve_design_pads(design)
+                route_result = route_nets(
+                    pads, width_mm=design.board.width_mm, height_mm=design.board.height_mm,
+                    grid_mm=args.grid, clearance_mm=args.clearance,
+                    track_width_mm=args.track_width,
+                )
+                tracks, unrouted = route_result.tracks, route_result.unrouted
+            write_kicad_pcb(design, args.out, tracks)
+            print(f"KiCad PCB board written to {args.out}; copper segments: "
+                  f"{sum(max(0, len(t.points)-1) for t in tracks)}")
+            if unrouted:
+                print("Unrouted nets: " + ", ".join(unrouted))
+                return 1
             return 0
         if args.command == "route-design":
             design = Design.load(args.design)
