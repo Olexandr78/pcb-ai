@@ -13,7 +13,7 @@ from .drc import run_drc
 from .footprints import resolve_design_pads
 from .kicad import write_kicad_pcb
 from .models import Design
-from .routing import Pad, Point, route_two_terminal_nets
+from .routing import Pad, Point, route_nets
 from .validation import has_errors, validate_design
 
 
@@ -63,7 +63,7 @@ def main() -> int:
             pads = [Pad(str(p["reference"]), str(p["pin"]),
                         Point(float(p["x_mm"]), float(p["y_mm"])), str(p["net"]))
                     for p in payload.get("pads", [])]
-            result = route_two_terminal_nets(
+            result = route_nets(
                 pads, width_mm=float(board["width_mm"]), height_mm=float(board["height_mm"]),
                 grid_mm=float(payload.get("grid_mm", 0.25)),
                 clearance_mm=float(payload.get("clearance_mm", 0.2)),
@@ -76,7 +76,7 @@ def main() -> int:
                             "points": [{"x_mm": p.x, "y_mm": p.y} for p in track.points]}
                            for track in result.tracks],
                 "unrouted": list(result.unrouted),
-                "note": "Explicit pad coordinates only; front copper; multi-terminal nets not routed."
+                "note": "Explicit pad coordinates; single-layer orthogonal routing; no rip-up/reroute."
             }
             destination = Path(args.out)
             destination.parent.mkdir(parents=True, exist_ok=True)
@@ -105,7 +105,7 @@ def main() -> int:
                            for track in result.tracks],
                 "unrouted": list(result.unrouted),
                 "warnings": ["Starter footprint geometry only; verify footprints and clearances.",
-                             "Current router supports two-terminal nets on F.Cu only."],
+                             "Current router supports multi-terminal nets on F.Cu only; no rip-up/reroute."],
             }
             destination = Path(args.out)
             destination.parent.mkdir(parents=True, exist_ok=True)
