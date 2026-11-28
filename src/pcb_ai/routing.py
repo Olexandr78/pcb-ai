@@ -232,10 +232,20 @@ def route_nets(
                 rectangle for track in tracks if track.net != net_name
                 for rectangle in _track_obstacle(track)
             ]
+            # A terminal must be allowed to escape its own component-body keepout.
+            # Keepouts containing either endpoint are omitted for this connection only;
+            # all unrelated component bodies and previously routed nets remain obstacles.
+            endpoints = [terminal.position, *connected_points]
+            def contains_endpoint(rectangle):
+                x0, y0, x1, y1 = rectangle
+                return any(x0 <= point.x <= x1 and y0 <= point.y <= y1
+                           for point in endpoints)
+            endpoint_obstacles = [rect for rect in fixed_obstacles
+                                  if not contains_endpoint(rect)]
             router = GridRouter(
                 width_mm, height_mm, grid_mm=grid_mm,
                 clearance_mm=clearance_mm, track_width_mm=track_width_mm,
-                obstacles=[*fixed_obstacles, *other_net_obstacles],
+                obstacles=[*endpoint_obstacles, *other_net_obstacles],
             )
             candidates = sorted(
                 connected_points,
