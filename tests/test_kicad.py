@@ -1,5 +1,6 @@
 from pcb_ai.kicad import render_kicad_pcb
 from pcb_ai.models import Component, Design, Net, Pin
+from pcb_ai.routing import Point, Track
 
 
 def sample():
