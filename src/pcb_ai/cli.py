@@ -9,6 +9,7 @@ from pathlib import Path
 from .ai import AIProviderError, draft_design
 from .exports import write_bom_csv, write_netlist_json
 from .models import Design
+from .routing import Pad, Point, route_two_terminal_nets
 from .validation import has_errors, validate_design
 
 
@@ -27,12 +28,43 @@ def build_parser() -> argparse.ArgumentParser:
     ai.add_argument("prompt", help="plain-language description of the circuit")
     ai.add_argument("--provider", choices=("local", "cloud"))
     ai.add_argument("--out", required=True)
+    route = commands.add_parser("route", help="autoroute explicit pad coordinates from a JSON file")
+    route.add_argument("input", help="JSON file containing board, pads and optional obstacles")
+    route.add_argument("--out", required=True)
     return parser
 
 
 def main() -> int:
     args = build_parser().parse_args()
     try:
+        if args.command == "route":
+            import json
+            from pathlib import Path
+            payload = json.loads(Path(args.input).read_text(encoding="utf-8"))
+            board = payload["board"]
+            pads = [Pad(str(p["reference"]), str(p["pin"]),
+                        Point(float(p["x_mm"]), float(p["y_mm"])), str(p["net"]))
+                    for p in payload.get("pads", [])]
+            result = route_two_terminal_nets(
+                pads, width_mm=float(board["width_mm"]), height_mm=float(board["height_mm"]),
+                grid_mm=float(payload.get("grid_mm", 0.25)),
+                clearance_mm=float(payload.get("clearance_mm", 0.2)),
+                track_width_mm=float(payload.get("track_width_mm", 0.25)),
+                obstacles=[tuple(map(float, rect)) for rect in payload.get("obstacles", [])],
+            )
+            output = {
+                "tracks": [{"net": track.net, "layer": track.layer,
+                            "width_mm": track.width_mm,
+                            "points": [{"x_mm": p.x, "y_mm": p.y} for p in track.points]}
+                           for track in result.tracks],
+                "unrouted": list(result.unrouted),
+                "note": "Explicit pad coordinates only; front copper; multi-terminal nets not routed."
+            }
+            destination = Path(args.out)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(json.dumps(output, indent=2), encoding="utf-8")
+            print(f"Routed {len(result.tracks)} net(s); unrouted: {len(result.unrouted)}")
+            return 1 if result.unrouted else 0
         if args.command == "ai-draft":
             payload = draft_design(args.prompt, provider=args.provider)
             design = Design.from_dict(payload)
