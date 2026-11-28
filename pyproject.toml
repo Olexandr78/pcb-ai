@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pcb-ai"
+version = "0.1.0"
+description = "Hybrid-AI assisted, editable PCB design and validation toolkit"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Olexandr78" }]
+dependencies = []
+
+[project.optional-dependencies]
+ai = ["httpx>=0.27"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+pcb-ai = "pcb_ai.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
