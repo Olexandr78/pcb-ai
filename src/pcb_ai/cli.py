@@ -8,6 +8,8 @@ from pathlib import Path
 
 from .ai import AIProviderError, draft_design
 from .exports import write_bom_csv, write_netlist_json
+from .erc import run_erc
+from .drc import run_drc
 from .footprints import resolve_design_pads
 from .kicad import write_kicad_pcb
 from .models import Design
@@ -20,6 +22,11 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     validate = commands.add_parser("validate", help="run deterministic design checks")
     validate.add_argument("design")
+    erc = commands.add_parser("erc", help="run electrical rule checks")
+    erc.add_argument("design")
+    drc = commands.add_parser("drc", help="run preliminary geometric design rule checks")
+    drc.add_argument("design")
+    drc.add_argument("--clearance", type=float, default=0.2)
     bom = commands.add_parser("bom", help="export grouped BOM as CSV")
     bom.add_argument("design")
     bom.add_argument("--out", required=True)
@@ -122,6 +129,20 @@ def main() -> int:
             return 1 if has_errors(issues) else 0
 
         design = Design.load(args.design)
+        if args.command == "erc":
+            issues = run_erc(design)
+            for issue in issues:
+                print(f"{issue.severity.upper():7} {issue.code}: {issue.message}")
+            if not issues:
+                print("ERC: no electrical rule issues found")
+            return 1 if any(i.severity == "error" for i in issues) else 0
+        if args.command == "drc":
+            issues = run_drc(design, copper_clearance_mm=args.clearance)
+            for issue in issues:
+                print(f"{issue.severity.upper():7} {issue.code}: {issue.message}")
+            if not issues:
+                print("DRC: no preliminary geometry issues found")
+            return 1 if any(i.severity == "error" for i in issues) else 0
         if args.command == "validate":
             issues = validate_design(design)
             if not issues:
