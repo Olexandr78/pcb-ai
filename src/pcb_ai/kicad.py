@@ -38,6 +38,11 @@ def render_kicad_pcb(design: Design) -> str:
         '  (paper "A4")',
         '  (layers',
         '    (0 "F.Cu" signal)',
+        '    (1 "In1.Cu" signal)',
+        '    (2 "In2.Cu" signal)',
+        '    (3 "In3.Cu" signal)',
+        '    (4 "B.Paste" user)',
+        '    (5 "F.Paste" user)',
         '    (31 "B.Cu" signal)',
         '    (32 "B.Adhes" user)',
         '    (33 "F.Adhes" user)',
@@ -46,7 +51,6 @@ def render_kicad_pcb(design: Design) -> str:
         '    (38 "B.Mask" user)',
         '    (39 "F.Mask" user)',
         '    (44 "Edge.Cuts" user)',
-        '    ( layers "F.Cu" "B.Cu" )',
         '  )',
         '  (setup (pad_to_mask_clearance 0))',
         '  (net 0 "")',
@@ -73,18 +77,23 @@ def render_kicad_pcb(design: Design) -> str:
             f'    (at {_n(component.x_mm)} {_n(component.y_mm)} {_n(component.rotation_deg)})',
             f'    (property "Reference" {_q(component.reference)} (at 0 -2.0 0) (layer {_q(silk)}))',
             f'    (property "Value" {_q(component.value)} (at 0 2.0 0) (layer {_q(silk)}))',
-            '    (attr smd)',
+            *([] if footprint.name == "DIP-8" else ['    (attr smd)']),
         ])
         for pad in footprint.pads:
             net_name = pin_nets.get((component.reference, pad.number))
             net_clause = f' (net {net_ids[net_name]} {_q(net_name)})' if net_name else ""
-            shape = "circle" if pad.shape == "circle" else "rect"
-            lines.append(
-                f'    (pad {_q(pad.number)} smd {shape} '
-                f'(at {_n(pad.x_mm)} {_n(pad.y_mm)}) '
-                f'(size {_n(pad.width_mm)} {_n(pad.height_mm)}) '
-                f'(layers {_q(copper)} {_q(paste)} {_q(mask)}){net_clause})'
-            )
+            shape = "circle" if pad.shape == "circle" or footprint.name == "DIP-8" else "rect"
+            if footprint.name == "DIP-8":
+                pad_spec = (f'(pad {_q(pad.number)} thru_hole {shape} '
+                            f'(at {_n(pad.x_mm)} {_n(pad.y_mm)}) '
+                            f'(size {_n(pad.width_mm)} {_n(pad.height_mm)}) '
+                            f'(drill 0.9) (layers "*.Cu" "*.Mask"){net_clause})')
+            else:
+                pad_spec = (f'(pad {_q(pad.number)} smd {shape} '
+                            f'(at {_n(pad.x_mm)} {_n(pad.y_mm)}) '
+                            f'(size {_n(pad.width_mm)} {_n(pad.height_mm)}) '
+                            f'(layers {_q(copper)} {_q(paste)} {_q(mask)}){net_clause})')
+            lines.append('    ' + pad_spec)
         x0, y0, x1, y1 = footprint.body
         lines.append(
             f'    (fp_rect (start {_n(x0)} {_n(y0)}) (end {_n(x1)} {_n(y1)}) '
