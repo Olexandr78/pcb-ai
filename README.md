@@ -16,11 +16,12 @@ artifacts**, not pictures of circuit boards.
 
 ## Current status
 
-This repository is the start of the engineering core. The first milestone implements a typed
-design document, connectivity validation, BOM generation and a command-line interface. It does
-**not yet** claim to generate manufacturing-ready KiCad projects. Routing, full ERC/DRC,
-verified footprint libraries, native KiCad serialization and fabrication exports are subsequent
-milestones.
+This repository now contains the first engineering-core milestone: a typed design document,
+deterministic connectivity checks, BOM/netlist exporters, and a CLI. It also includes a hybrid AI
+draft adapter for local Ollama-compatible and cloud OpenAI-compatible endpoints. AI output is
+saved as an editable JSON draft and passed through structural checks. It does **not yet** claim to
+generate manufacturing-ready KiCad projects. Routing, full ERC/DRC, verified footprint libraries,
+native KiCad serialization and fabrication exports remain subsequent milestones.
 
 ## Install
 
