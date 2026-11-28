@@ -42,8 +42,10 @@ def _aperture_table(design: Design, tracks: tuple[Track, ...]) -> tuple[list[str
     return definitions, codes
 
 
-def _flash_lines(design: Design, codes: dict) -> tuple[list[str], list[str], list[str], list[str]]:
-    copper, mask, paste, drill = [], [], [], []
+def _flash_lines(design: Design, codes: dict):
+    f_copper, f_mask, f_paste = [], [], []
+    b_copper, b_mask, b_paste = [], [], []
+    drill = []
     for component in design.components:
         fp = get_footprint(component.footprint)
         bottom = component.side.lower() in {"bottom", "back", "b.cu"}
@@ -52,18 +54,22 @@ def _flash_lines(design: Design, codes: dict) -> tuple[list[str], list[str], lis
             shape = "C" if fp.name == "DIP-8" or pad.shape == "circle" else "R"
             key = (shape, pad.width_mm, pad.height_mm if shape == "R" else pad.width_mm)
             aperture = codes[key]
-            flash = f"D{aperture}*\nX{_coord(point.x)}Y{_coord(point.y)}D03*"
-            copper.append(flash)
-            if shape == "R":
-                mask.append(flash)
-                if fp.name != "DIP-8":
-                    paste.append(flash)
-            else:
-                mask.append(flash)
+            flash = f"D{aperture}*\\nX{_coord(point.x)}Y{_coord(point.y)}D03*"
             if fp.name == "DIP-8":
+                f_copper.append(flash)
+                b_copper.append(flash)
+                f_mask.append(flash)
+                b_mask.append(flash)
                 drill.append((point.x, point.y))
-    return copper, mask, paste, drill
-
+            elif bottom:
+                b_copper.append(flash)
+                b_mask.append(flash)
+                b_paste.append(flash)
+            else:
+                f_copper.append(flash)
+                f_mask.append(flash)
+                f_paste.append(flash)
+    return f_copper, f_mask, f_paste, b_copper, b_mask, b_paste, drill
 
 def _write_gerber(path: Path, commands: list[str], apertures: list[str]) -> None:
     content = _header() + apertures + ["%LPD*%", *commands, "M02*"]
@@ -77,7 +83,7 @@ def export_gerbers(design: Design, destination: str | Path,
     out.mkdir(parents=True, exist_ok=True)
     track_tuple = tuple(tracks)
     apertures, codes = _aperture_table(design, track_tuple)
-    copper, mask, paste, drills = _flash_lines(design, codes)
+    (copper, mask, paste, back_copper, back_mask, back_paste, drills) = _flash_lines(design, codes)
 
     for track in track_tuple:
         if track.layer != "F.Cu":
