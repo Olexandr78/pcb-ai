@@ -12,6 +12,7 @@ from .erc import run_erc
 from .drc import run_drc
 from .footprints import resolve_design_pads
 from .kicad import write_kicad_pcb
+from .kicad_cli import KiCadCLIError, export_manufacturing, pcb_drc, schematic_erc
 from .models import Design
 from .routing import Pad, Point, route_nets
 from .validation import has_errors, validate_design
@@ -53,12 +54,44 @@ def build_parser() -> argparse.ArgumentParser:
     export_kicad.add_argument("--grid", type=float, default=0.25)
     export_kicad.add_argument("--clearance", type=float, default=0.2)
     export_kicad.add_argument("--track-width", type=float, default=0.25)
+    native_drc = commands.add_parser("kicad-drc", help="run the official KiCad PCB DRC")
+    native_drc.add_argument("board")
+    native_drc.add_argument("--report")
+    native_drc.add_argument("--kicad-cli")
+    native_erc = commands.add_parser("kicad-erc", help="run the official KiCad schematic ERC")
+    native_erc.add_argument("schematic")
+    native_erc.add_argument("--report")
+    native_erc.add_argument("--kicad-cli")
+    fabricate = commands.add_parser("kicad-fabricate", help="export Gerber, drill and STEP via KiCad")
+    fabricate.add_argument("board")
+    fabricate.add_argument("--out", required=True)
+    fabricate.add_argument("--no-step", action="store_true")
+    fabricate.add_argument("--kicad-cli")
     return parser
 
 
 def main() -> int:
     args = build_parser().parse_args()
     try:
+        if args.command == "kicad-drc":
+            result = pcb_drc(args.board, report=args.report, executable=args.kicad_cli)
+            print(result.stdout.strip() or "KiCad PCB DRC completed.")
+            if result.output:
+                print(f"DRC report: {result.output}")
+            return 0
+        if args.command == "kicad-erc":
+            result = schematic_erc(args.schematic, report=args.report, executable=args.kicad_cli)
+            print(result.stdout.strip() or "KiCad schematic ERC completed.")
+            if result.output:
+                print(f"ERC report: {result.output}")
+            return 0
+        if args.command == "kicad-fabricate":
+            results = export_manufacturing(args.board, args.out,
+                                           executable=args.kicad_cli, step=not args.no_step)
+            for result in results:
+                print(f"{result.operation}: {result.output or 'completed'}")
+            print("Review generated CAM data before fabrication.")
+            return 0
         if args.command == "route":
             import json
             from pathlib import Path
@@ -175,7 +208,7 @@ def main() -> int:
             write_netlist_json(design, args.out)
             print(f"Netlist written to {args.out}")
             return 0
-    except (OSError, ValueError, KeyError, AIProviderError) as exc:
+    except (OSError, ValueError, KeyError, AIProviderError, KiCadCLIError) as exc:
         print(f"pcb-ai: {exc}", file=sys.stderr)
         return 2
     return 2
