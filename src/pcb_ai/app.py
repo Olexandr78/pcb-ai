@@ -13,7 +13,7 @@ from .ai import AIProviderError, draft_design
 from .drc import run_drc
 from .erc import run_erc
 from .exports import write_bom_csv, write_netlist_json
-from .footprints import FootprintError, get_footprint, transform_pad
+from .footprints import FootprintError, get_footprint, transform_pad, resolve_design_pads
 from .kicad import write_kicad_pcb
 from .models import Design
 from .routing import Pad, route_nets
@@ -245,15 +245,11 @@ class PCBApplication(tk.Tk):
     def autoroute(self) -> None:
         try:
             design = self._current()
-            pads = []
-            for net in design.nets:
-                for ref, number in net.nodes:
-                    component = next(c for c in design.components if c.reference == ref)
-                    fp = get_footprint(component.footprint)
-                    pad = next(p for p in fp.pads if p.number == number)
-                    pads.append(Pad(ref, number, transform_pad(component, pad), net.name))
-            result = route_nets(pads, width_mm=design.board.width_mm,
-                                height_mm=design.board.height_mm)
+            pads, keepouts = resolve_design_pads(design)
+            result = route_nets(
+                pads, width_mm=design.board.width_mm, height_mm=design.board.height_mm,
+                obstacles=keepouts,
+            )
             self._log(f"Autoroute: {len(result.tracks)} segments; unrouted: "
                       f"{', '.join(result.unrouted) or 'none'}")
             filename = filedialog.asksaveasfilename(defaultextension=".json",
@@ -274,8 +270,17 @@ class PCBApplication(tk.Tk):
             filename = filedialog.asksaveasfilename(defaultextension=".kicad_pcb",
                                                      filetypes=[("KiCad PCB", "*.kicad_pcb")])
             if filename:
-                write_kicad_pcb(design, filename)
-                self._log(f"KiCad board exported: {filename}")
+                pads, keepouts = resolve_design_pads(design)
+                result = route_nets(
+                    pads, width_mm=design.board.width_mm, height_mm=design.board.height_mm,
+                    obstacles=keepouts,
+                )
+                write_kicad_pcb(design, filename, result.tracks)
+                self._log(
+                    f"KiCad board exported with {len(result.tracks)} routed track(s): {filename}"
+                )
+                if result.unrouted:
+                    self._log("Unrouted nets: " + ", ".join(result.unrouted))
         except (ValueError, KeyError, FootprintError) as error:
             messagebox.showerror("KiCad export failed", str(error))
 
