@@ -117,9 +117,10 @@ def export_gerbers(design: Design, destination: str | Path,
 
     files = []
     for filename, commands in (
-        ("F_Cu.gbr", copper), ("F_Mask.gbr", mask),
-        ("F_Paste.gbr", paste), ("F_Silkscreen.gbr", silk),
-        ("Edge_Cuts.gbr", edge),
+        ("F_Cu.gbr", copper), ("B_Cu.gbr", back_copper),
+        ("F_Mask.gbr", mask), ("B_Mask.gbr", back_mask),
+        ("F_Paste.gbr", paste), ("B_Paste.gbr", back_paste),
+        ("F_Silkscreen.gbr", silk), ("Edge_Cuts.gbr", edge),
     ):
         path = out / filename
         _write_gerber(path, commands, apertures if filename != "Edge_Cuts.gbr"
