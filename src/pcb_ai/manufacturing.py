@@ -54,7 +54,7 @@ def _flash_lines(design: Design, codes: dict):
             shape = "C" if fp.name == "DIP-8" or pad.shape == "circle" else "R"
             key = (shape, pad.width_mm, pad.height_mm if shape == "R" else pad.width_mm)
             aperture = codes[key]
-            flash = f"D{aperture}*\\nX{_coord(point.x)}Y{_coord(point.y)}D03*"
+            flash = f"D{aperture}*\nX{_coord(point.x)}Y{_coord(point.y)}D03*"
             if fp.name == "DIP-8":
                 f_copper.append(flash)
                 b_copper.append(flash)
