@@ -142,7 +142,7 @@ def main() -> int:
         if args.command == "route-design":
             design = Design.load(args.design)
             pads, _keepouts = resolve_design_pads(design)
-            result = route_two_terminal_nets(
+            result = route_nets(
                 pads, width_mm=design.board.width_mm, height_mm=design.board.height_mm,
                 grid_mm=args.grid, clearance_mm=args.clearance,
                 track_width_mm=args.track_width, obstacles=_keepouts,
