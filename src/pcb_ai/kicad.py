@@ -6,9 +6,11 @@ zones, 3D models, schematic symbols or a complete manufacturing setup.
 from __future__ import annotations
 
 from pathlib import Path
+from uuid import uuid4
 
 from .footprints import get_footprint
 from .models import Design
+from .routing import Track
 
 
 def _q(value: str) -> str:
@@ -19,7 +21,7 @@ def _n(value: float) -> str:
     return f"{value:.4f}".rstrip("0").rstrip(".") or "0"
 
 
-def render_kicad_pcb(design: Design) -> str:
+def render_kicad_pcb(design: Design, tracks: tuple[Track, ...] | list[Track] = ()) -> str:
     """Return an editable .kicad_pcb board document."""
     if design.board.layers not in {1, 2, 4, 6, 8, 10, 12, 14, 16}:
         raise ValueError("KiCad export supports 1, 2, 4, 6, 8, 10, 12, 14 or 16 copper layers")
@@ -101,11 +103,22 @@ def render_kicad_pcb(design: Design) -> str:
         )
         lines.append('  )')
 
+    for track in tracks:
+        if track.net not in net_ids:
+            raise ValueError(f"track references unknown net {track.net!r}")
+        for start, end in zip(track.points, track.points[1:]):
+            lines.append(
+                f'  (segment (start {_n(start.x)} {_n(start.y)}) '
+                f'(end {_n(end.x)} {_n(end.y)}) (width {_n(track.width_mm)}) '
+                f'(layer {_q(track.layer)}) (net {net_ids[track.net]}) (uuid "{uuid4()}"))'
+            )
+
     lines.append(')')
     return "\n".join(lines) + "\n"
 
 
-def write_kicad_pcb(design: Design, destination: str | Path) -> None:
+def write_kicad_pcb(design: Design, destination: str | Path,
+                    tracks: tuple[Track, ...] | list[Track] = ()) -> None:
     path = Path(destination)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_kicad_pcb(design), encoding="utf-8")
+    path.write_text(render_kicad_pcb(design, tracks), encoding="utf-8")
