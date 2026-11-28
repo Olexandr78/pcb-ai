@@ -1,27 +1,20 @@
 # PCB AI
 
-A Python-first, hybrid-AI PCB design environment. The goal is to produce **real editable engineering
-artifacts**, not pictures of circuit boards.
+Python-first hybrid-AI PCB engineering project. The application is intended to create editable circuit and PCB data, not raster pictures.
 
-## Project targets
+## Implemented now
 
-- Component catalogue: manufacturer part numbers, values, electrical limits, pin definitions,
-  package/footprint references and datasheet URLs.
-- Editable schematic and multilayer PCB model.
-- Component placement, copper routing and design-rule checks.
-- Local and cloud AI providers. AI suggestions must be converted into structured designs and
-  validated; model output is never treated as electrical truth.
-- Interoperability with KiCad and manufacturing outputs: KiCad schematic/PCB, Gerber, Excellon,
-  BOM and STEP.
+- Typed JSON design model for components, pins, nets and board parameters.
+- Structural connectivity validation and grouped BOM / connectivity JSON export.
+- Local Ollama-compatible and cloud OpenAI-compatible AI draft adapter.
+- Starter footprint geometry for R/C 0603, R/C 0805, SOT-23 and DIP-8.
+- Transformation of footprint pad coordinates using component position, rotation and board side.
+- Grid A* router for explicit pads and a design-level route command that resolves pads from footprints.
+- Pytest suite and GitHub Actions workflow.
 
-## Current status
+## Important limitations
 
-This repository now contains the first engineering-core milestone: a typed design document,
-deterministic connectivity checks, BOM/netlist exporters, and a CLI. It also includes a hybrid AI
-draft adapter for local Ollama-compatible and cloud OpenAI-compatible endpoints. AI output is
-saved as an editable JSON draft and passed through structural checks. It does **not yet** claim to
-generate manufacturing-ready KiCad projects. Routing, full ERC/DRC, verified footprint libraries,
-native KiCad serialization and fabrication exports remain subsequent milestones.
+This is **not yet a complete PCB CAD application** and outputs are not approved for fabrication. Built-in footprints are nominal routing geometry, not verified production library footprints. The current router supports only two-terminal nets, one front-copper layer, and does not yet perform track-to-track collision avoidance. There is no native schematic editor, native KiCad serializer, complete ERC/DRC, multi-layer routing, Gerber/Excellon or STEP exporter yet. Do not manufacture a board from these prototype outputs.
 
 ## Install
 
@@ -29,23 +22,20 @@ native KiCad serialization and fabrication exports remain subsequent milestones.
 python -m pip install -e ".[dev]"
 ```
 
-## Validate an example design
+## Commands
 
 ```bash
 pcb-ai validate examples/blink_controller.json
 pcb-ai bom examples/blink_controller.json --out build/bom.csv
 pcb-ai netlist examples/blink_controller.json --out build/netlist.json
+pcb-ai route examples/routing_job.json --out build/routes.json
+pcb-ai route-design path/to/design.json --out build/routes.json
 ```
 
-## Design document
+`route-design` resolves pad coordinates from the component footprint name and placement in the design JSON. Current built-in footprint names are `R_0603`, `C_0603`, `R_0805`, `C_0805`, `SOT-23` and `DIP-8`. A footprint can also be written with a library prefix, for example `Device:R_0603`.
 
-The JSON format is intentionally explicit: components have stable references, values, footprints,
-and named pins; nets connect those pins; board settings define layers and outline dimensions.
-Unknown pins, duplicate references, unconnected required pins and invalid net membership are
-reported instead of silently guessed.
+## AI configuration
 
-## AI safety model
+Set `PCB_AI_PROVIDER=local` or `cloud`, `PCB_AI_MODEL`, and optionally `PCB_AI_BASE_URL`. Local defaults to an Ollama-compatible endpoint at `http://localhost:11434/v1`; cloud defaults to the OpenAI-compatible endpoint. Set `PCB_AI_API_KEY` through the environment for providers that require it. Never commit API keys.
 
-AI providers may propose a design document, component substitutions or placement hints. The
-deterministic core validates all proposals. API keys are read from environment variables and must
-never be committed to the repository.
+AI responses are drafts, not electrical truth. Structural checks do not prove electrical correctness or safety.
