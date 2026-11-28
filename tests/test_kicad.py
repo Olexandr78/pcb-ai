@@ -44,3 +44,12 @@ def test_kicad_export_rejects_pin_assigned_to_two_nets():
         assert "multiple nets" in str(error)
     else:
         raise AssertionError("expected duplicate net membership to be rejected")
+
+
+
+def test_kicad_export_includes_routed_copper_segments():
+    track = Track("SIGNAL", "F.Cu", 0.25,
+                  (Point(10, 10), Point(12, 10), Point(12, 15)))
+    result = render_kicad_pcb(sample(), [track])
+    assert result.count("(segment ") == 2
+    assert '(layer "F.Cu") (net 1)' in result
