@@ -129,7 +129,7 @@ def main() -> int:
                 route_result = route_nets(
                     pads, width_mm=design.board.width_mm, height_mm=design.board.height_mm,
                     grid_mm=args.grid, clearance_mm=args.clearance,
-                    track_width_mm=args.track_width,
+                    track_width_mm=args.track_width, obstacles=_keepouts,
                 )
                 tracks, unrouted = route_result.tracks, route_result.unrouted
             write_kicad_pcb(design, args.out, tracks)
@@ -145,7 +145,7 @@ def main() -> int:
             result = route_two_terminal_nets(
                 pads, width_mm=design.board.width_mm, height_mm=design.board.height_mm,
                 grid_mm=args.grid, clearance_mm=args.clearance,
-                track_width_mm=args.track_width,
+                track_width_mm=args.track_width, obstacles=_keepouts,
             )
             output = {
                 "design": design.name,
