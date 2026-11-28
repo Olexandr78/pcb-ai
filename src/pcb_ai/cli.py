@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .ai import AIProviderError, draft_design
 from .exports import write_bom_csv, write_netlist_json
+from .footprints import resolve_design_pads
 from .models import Design
 from .routing import Pad, Point, route_two_terminal_nets
 from .validation import has_errors, validate_design
@@ -31,6 +32,12 @@ def build_parser() -> argparse.ArgumentParser:
     route = commands.add_parser("route", help="autoroute explicit pad coordinates from a JSON file")
     route.add_argument("input", help="JSON file containing board, pads and optional obstacles")
     route.add_argument("--out", required=True)
+    route_design = commands.add_parser("route-design", help="route nets using component footprint geometry")
+    route_design.add_argument("design", help="PCB-AI design JSON")
+    route_design.add_argument("--out", required=True)
+    route_design.add_argument("--grid", type=float, default=0.25)
+    route_design.add_argument("--clearance", type=float, default=0.2)
+    route_design.add_argument("--track-width", type=float, default=0.25)
     return parser
 
 
@@ -59,6 +66,29 @@ def main() -> int:
                            for track in result.tracks],
                 "unrouted": list(result.unrouted),
                 "note": "Explicit pad coordinates only; front copper; multi-terminal nets not routed."
+            }
+            destination = Path(args.out)
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            destination.write_text(json.dumps(output, indent=2), encoding="utf-8")
+            print(f"Routed {len(result.tracks)} net(s); unrouted: {len(result.unrouted)}")
+            return 1 if result.unrouted else 0
+        if args.command == "route-design":
+            design = Design.load(args.design)
+            pads, _keepouts = resolve_design_pads(design)
+            result = route_two_terminal_nets(
+                pads, width_mm=design.board.width_mm, height_mm=design.board.height_mm,
+                grid_mm=args.grid, clearance_mm=args.clearance,
+                track_width_mm=args.track_width,
+            )
+            output = {
+                "design": design.name,
+                "tracks": [{"net": track.net, "layer": track.layer,
+                            "width_mm": track.width_mm,
+                            "points": [{"x_mm": p.x, "y_mm": p.y} for p in track.points]}
+                           for track in result.tracks],
+                "unrouted": list(result.unrouted),
+                "warnings": ["Starter footprint geometry only; verify footprints and clearances.",
+                             "Current router supports two-terminal nets on F.Cu only."],
             }
             destination = Path(args.out)
             destination.parent.mkdir(parents=True, exist_ok=True)
