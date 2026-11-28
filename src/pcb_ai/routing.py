@@ -184,3 +184,78 @@ def route_two_terminal_nets(
         except RoutingError:
             unrouted.append(net_name)
     return RouteResult(tuple(tracks), tuple(unrouted))
+
+
+
+def _track_obstacle(track: Track) -> list[tuple[float, float, float, float]]:
+    half = track.width_mm / 2
+    rectangles = []
+    for a, b in zip(track.points, track.points[1:]):
+        rectangles.append((min(a.x, b.x) - half, min(a.y, b.y) - half,
+                           max(a.x, b.x) + half, max(a.y, b.y) + half))
+    return rectangles
+
+
+def route_nets(
+    pads: Iterable[Pad],
+    *,
+    width_mm: float,
+    height_mm: float,
+    grid_mm: float = 0.25,
+    clearance_mm: float = 0.2,
+    track_width_mm: float = 0.25,
+    obstacles: Iterable[tuple[float, float, float, float]] = (),
+) -> RouteResult:
+    """Route two- and multi-terminal nets as incremental connected trees.
+
+    Each additional terminal is connected to an endpoint of the already-routed tree.
+    Previously routed *other-net* tracks become keepouts. This is a single-layer,
+    orthogonal grid router; it is not a rip-up/reroute or length-matching engine.
+    """
+    grouped: dict[str, list[Pad]] = {}
+    for pad in pads:
+        grouped.setdefault(pad.net, []).append(pad)
+    fixed_obstacles = list(obstacles)
+    tracks: list[Track] = []
+    unrouted: list[str] = []
+
+    for net_name in sorted(grouped):
+        terminals = grouped[net_name]
+        if len(terminals) < 2:
+            unrouted.append(net_name)
+            continue
+        net_tracks: list[Track] = []
+        connected_points: list[Point] = [terminals[0].position]
+        failed = False
+        for terminal in terminals[1:]:
+            other_net_obstacles = [
+                rectangle for track in tracks if track.net != net_name
+                for rectangle in _track_obstacle(track)
+            ]
+            router = GridRouter(
+                width_mm, height_mm, grid_mm=grid_mm,
+                clearance_mm=clearance_mm, track_width_mm=track_width_mm,
+                obstacles=[*fixed_obstacles, *other_net_obstacles],
+            )
+            candidates = sorted(
+                connected_points,
+                key=lambda point: abs(point.x - terminal.position.x)
+                                  + abs(point.y - terminal.position.y),
+            )
+            routed = None
+            for target in candidates:
+                try:
+                    routed = router.route(terminal.position, target, net=net_name)
+                    break
+                except RoutingError:
+                    continue
+            if routed is None:
+                failed = True
+                break
+            net_tracks.append(routed)
+            connected_points.extend(routed.points)
+        if failed:
+            unrouted.append(net_name)
+        else:
+            tracks.extend(net_tracks)
+    return RouteResult(tuple(tracks), tuple(unrouted))
