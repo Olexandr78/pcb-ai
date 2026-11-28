@@ -1,41 +1,53 @@
-# PCB AI
+# PCB AI — Design Studio
 
-Python-first hybrid-AI PCB engineering project. The application is intended to create editable circuit and PCB data, not raster pictures.
+Python desktop application and hybrid-AI-assisted PCB engineering toolkit. It works with editable design data and exports an editable KiCad PCB board file.
 
-## Implemented now
+## Included
 
-- Typed JSON design model for components, pins, nets and board parameters.
-- Structural connectivity validation and grouped BOM / connectivity JSON export.
+- Tkinter desktop application: project open/save, component/net tables, JSON editor, board placement preview, AI draft, validation, ERC, preliminary DRC, autoroute and exports.
+- Typed design model for components, pins, nets, board dimensions and component placement.
 - Local Ollama-compatible and cloud OpenAI-compatible AI draft adapter.
-- Starter footprint geometry for R/C 0603, R/C 0805, SOT-23 and DIP-8.
-- Transformation of footprint pad coordinates using component position, rotation and board side.
-- Grid A* router for explicit pads and a design-level route command that resolves pads from footprints.
-- Pytest suite and GitHub Actions workflow.
+- Starter footprint geometry: R/C 0603, R/C 0805, SOT-23 and DIP-8.
+- Pad coordinate transformation for component position, rotation and board side.
+- Grid A* routing for two- and multi-terminal nets, with other-net track keepouts.
+- Structural validation, electrical-rule checks, preliminary geometric DRC.
+- Editable KiCad `.kicad_pcb` export, BOM CSV and connectivity JSON.
+- GitHub Actions test workflow.
 
-## Important limitations
+## Install and launch on Windows
 
-This is **not yet a complete PCB CAD application** and outputs are not approved for fabrication. Built-in footprints are nominal routing geometry, not verified production library footprints. The current router supports only two-terminal nets, one front-copper layer, and does not yet perform track-to-track collision avoidance. There is no native schematic editor, full KiCad-equivalent ERC/DRC, multi-layer routing, Gerber/Excellon or STEP exporter yet. ERC/DRC here are preliminary checks and must be followed by KiCad validation. KiCad export currently writes placed footprint geometry and net assignments, but no routed tracks, copper zones or 3D models. Do not manufacture a board from these prototype outputs.
+Install Python 3.10 or newer. In the repository directory:
 
-## Install
-
-```bash
-python -m pip install -e ".[dev]"
+```powershell
+py -m pip install -e ".[dev]"
+pcb-ai-studio
 ```
 
-## Commands
+If the command is not found immediately after installation, reopen the terminal or launch with:
 
-```bash
+```powershell
+py -m pcb_ai.app
+```
+
+## CLI
+
+```powershell
 pcb-ai validate examples/blink_controller.json
+pcb-ai erc examples/blink_controller.json
+pcb-ai drc examples/blink_controller.json
 pcb-ai bom examples/blink_controller.json --out build/bom.csv
 pcb-ai netlist examples/blink_controller.json --out build/netlist.json
 pcb-ai route examples/routing_job.json --out build/routes.json
 pcb-ai route-design path/to/design.json --out build/routes.json
+pcb-ai export-kicad path/to/design.json --out build/board.kicad_pcb
 ```
 
-`route-design` resolves pad coordinates from the component footprint name and placement in the design JSON. Current built-in footprint names are `R_0603`, `C_0603`, `R_0805`, `C_0805`, `SOT-23` and `DIP-8`. A footprint can also be written with a library prefix, for example `Device:R_0603`.
+## AI setup
 
-## AI configuration
+Configure `PCB_AI_PROVIDER=local` or `cloud`, `PCB_AI_MODEL`, and optionally `PCB_AI_BASE_URL`. Local defaults to an Ollama-compatible endpoint at `http://localhost:11434/v1`; cloud defaults to the OpenAI-compatible endpoint. Set `PCB_AI_API_KEY` in the environment for providers that require it. Never commit API keys.
 
-Set `PCB_AI_PROVIDER=local` or `cloud`, `PCB_AI_MODEL`, and optionally `PCB_AI_BASE_URL`. Local defaults to an Ollama-compatible endpoint at `http://localhost:11434/v1`; cloud defaults to the OpenAI-compatible endpoint. Set `PCB_AI_API_KEY` through the environment for providers that require it. Never commit API keys.
+## Engineering limitations — read before fabrication
 
-AI responses are drafts, not electrical truth. Structural checks do not prove electrical correctness or safety.
+This is an actively developed prototype, **not yet a complete manufacturing-grade PCB CAD system**. AI output is only a draft. Built-in footprint geometries are nominal examples, not verified manufacturer or KiCad library footprints. The desktop board view is a placement/connectivity preview, not a full schematic/PCB drawing editor. The autorouter currently uses orthogonal grid routing on one copper layer; it does not yet support multilayer routing, rip-up/reroute, length matching, via planning or a complete copper-zone engine. ERC/DRC are preliminary and are not equivalent to KiCad's full rule engines. KiCad export currently includes board outline, placed footprint pads and net assignments, but not autorouted tracks, copper zones, schematic symbols or 3D models. Gerber, Excellon and STEP manufacturing export are not implemented yet.
+
+Always open exported boards in KiCad, assign verified production footprints, run KiCad ERC/DRC, inspect all clearances and connectivity, and only then consider fabrication.
